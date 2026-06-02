@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0b1a" />
+<title>Mimu Dashboard</title>
+
+<!-- Telegram WebApp SDK -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<!-- Firebase (compat for simplicity) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- Boot loader -->
+<div id="boot">
+  <div class="boot-orb"></div>
+  <div class="boot-text">Waking up Mimu<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>
+</div>
+
+<!-- App shell -->
+<div id="app" class="hidden">
+
+  <!-- Top bar -->
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>Mimu</h1>
+        <span class="subtitle">Live Companion Dashboard</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="refreshBtn" title="Refresh">⟳</button>
+      <button class="icon-btn" id="themeBtn" title="Theme">◐</button>
+      <div id="connDot" class="conn-dot offline" title="Firebase status"></div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <nav class="tabs glass">
+    <button class="tab active" data-tab="overview">Overview</button>
+    <button class="tab" data-tab="agents">Agents</button>
+    <button class="tab" data-tab="data">Data</button>
+    <button class="tab" data-tab="explorer">Explorer</button>
+    <button class="tab" data-tab="analytics">Analytics</button>
+    <button class="tab" data-tab="health">Health</button>
+    <button class="tab" data-tab="activity">Activity</button>
+  </nav>
+
+  <main>
+
+    <!-- ─── OVERVIEW ────────────────────────────── -->
+    <section class="panel active" id="tab-overview">
+      <div class="grid stats-grid">
+        <div class="stat-card glass">
+          <div class="stat-icon">💬</div>
+          <div class="stat-body">
+            <div class="stat-label">Messages Processed</div>
+            <div class="stat-value" data-counter="0" id="stat-messages">0</div>
+          </div>
+          <div class="stat-spark"></div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-icon">🧠</div>
+          <div class="stat-body">
+            <div class="stat-label">AI Requests</div>
+            <div class="stat-value" data-counter="0" id="stat-ai">0</div>
+          </div>
+          <div class="stat-spark"></div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-icon">🗂</div>
+          <div class="stat-body">
+            <div class="stat-label">Stored Records</div>
+            <div class="stat-value" data-counter="0" id="stat-records">0</div>
+          </div>
+          <div class="stat-spark"></div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-icon">👤</div>
+          <div class="stat-body">
+            <div class="stat-label">Active Today</div>
+            <div class="stat-value" data-counter="0" id="stat-active">0</div>
+          </div>
+          <div class="stat-spark"></div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-icon">✨</div>
+          <div class="stat-body">
+            <div class="stat-label">New Today</div>
+            <div class="stat-value" data-counter="0" id="stat-new">0</div>
+          </div>
+          <div class="stat-spark"></div>
+        </div>
+        <div class="stat-card glass mood-card">
+          <div class="stat-icon" id="moodEmoji">💖</div>
+          <div class="stat-body">
+            <div class="stat-label">Miku's Mood</div>
+            <div class="stat-value" id="stat-mood">calm</div>
+            <div class="mood-bars">
+              <div><span>Energy</span><div class="bar"><i id="bar-energy"></i></div></div>
+              <div><span>Affection</span><div class="bar"><i id="bar-affection"></i></div></div>
+              <div><span>Curiosity</span><div class="bar"><i id="bar-curiosity"></i></div></div>
+              <div><span>Stress</span><div class="bar stress"><i id="bar-stress"></i></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid two-col">
+        <div class="card glass">
+          <div class="card-head"><h3>Daily Activity</h3><span class="muted">Last 7 days</span></div>
+          <canvas id="chart-daily"></canvas>
+        </div>
+        <div class="card glass">
+          <div class="card-head"><h3>AI Requests Trend</h3><span class="muted">14 days</span></div>
+          <canvas id="chart-ai"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── AGENTS ──────────────────────────────── -->
+    <section class="panel" id="tab-agents">
+      <div class="grid agents-grid" id="agentsGrid"></div>
+    </section>
+
+    <!-- ─── DATA ────────────────────────────────── -->
+    <section class="panel" id="tab-data">
+      <div class="card glass">
+        <div class="card-head">
+          <h3>Stored Collections</h3>
+          <input class="search" id="dataSearch" placeholder="Search collections…" />
+        </div>
+        <div id="collectionsList" class="collections"></div>
+      </div>
+
+      <div class="card glass">
+        <div class="card-head"><h3>Recent Records</h3><span class="muted" id="recordsLabel">—</span></div>
+        <div class="table-wrap">
+          <table id="recordsTable">
+            <thead><tr><th>ID</th><th>Preview</th><th>Updated</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── EXPLORER ────────────────────────────── -->
+    <section class="panel" id="tab-explorer">
+      <div class="card glass">
+        <div class="card-head">
+          <h3>Realtime DB Explorer</h3>
+          <input class="search" id="treeSearch" placeholder="Search keys…" />
+        </div>
+        <div class="explorer">
+          <div class="tree" id="treeView">Loading tree…</div>
+          <div class="preview" id="previewPane">
+            <div class="muted">Tap a node to preview its data.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── ANALYTICS ───────────────────────────── -->
+    <section class="panel" id="tab-analytics">
+      <div class="grid two-col">
+        <div class="card glass"><div class="card-head"><h3>User Growth</h3></div><canvas id="chart-growth"></canvas></div>
+        <div class="card glass"><div class="card-head"><h3>Message Volume</h3></div><canvas id="chart-volume"></canvas></div>
+        <div class="card glass"><div class="card-head"><h3>Agent Performance</h3></div><canvas id="chart-agents"></canvas></div>
+        <div class="card glass"><div class="card-head"><h3>Database Growth</h3></div><canvas id="chart-dbgrowth"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ─── HEALTH ──────────────────────────────── -->
+    <section class="panel" id="tab-health">
+      <div class="grid health-grid">
+        <div class="health-card glass" id="h-firebase">
+          <div class="h-light"></div>
+          <div class="h-name">Firebase</div>
+          <div class="h-status">checking…</div>
+        </div>
+        <div class="health-card glass" id="h-db">
+          <div class="h-light"></div>
+          <div class="h-name">Database</div>
+          <div class="h-status">checking…</div>
+        </div>
+        <div class="health-card glass" id="h-agent">
+          <div class="h-light"></div>
+          <div class="h-name">AI Agent</div>
+          <div class="h-status">checking…</div>
+        </div>
+        <div class="health-card glass" id="h-api">
+          <div class="h-light"></div>
+          <div class="h-name">API</div>
+          <div class="h-status">checking…</div>
+        </div>
+        <div class="health-card glass" id="h-sync">
+          <div class="h-light"></div>
+          <div class="h-name">Last Sync</div>
+          <div class="h-status">—</div>
+        </div>
+        <div class="health-card glass" id="h-errors">
+          <div class="h-light"></div>
+          <div class="h-name">Errors</div>
+          <div class="h-status">0</div>
+        </div>
+      </div>
+
+      <div class="card glass">
+        <div class="card-head"><h3>Token Usage</h3></div>
+        <div class="usage-row">
+          <div class="usage-label">Chat Model</div>
+          <div class="usage-bar"><i id="usage-chat"></i></div>
+          <div class="usage-num" id="usage-chat-txt">0 / 0</div>
+        </div>
+        <div class="usage-row">
+          <div class="usage-label">Agent Model</div>
+          <div class="usage-bar"><i id="usage-agent"></i></div>
+          <div class="usage-num" id="usage-agent-txt">0 / 0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── ACTIVITY ────────────────────────────── -->
+    <section class="panel" id="tab-activity">
+      <div class="card glass">
+        <div class="card-head">
+          <h3>Live Activity Feed</h3>
+          <div class="legend">
+            <span><i class="dot blue"></i>user</span>
+            <span><i class="dot purple"></i>ai</span>
+            <span><i class="dot green"></i>db</span>
+            <span><i class="dot orange"></i>warn</span>
+            <span><i class="dot red"></i>error</span>
+          </div>
+        </div>
+        <ul id="activityFeed" class="feed"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating action button -->
+  <button id="fab" class="fab" title="Quick sync">⚡</button>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+</div>
+
+<script src="script.js"></script>
+</body>
+          </html>
